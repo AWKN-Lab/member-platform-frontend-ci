@@ -11,4 +11,4 @@ export default function App() {
   )
 }
 // ci smoke: full run
-const typeErrorProbe: string = 123
+export const typeErrorProbe: string = 123
