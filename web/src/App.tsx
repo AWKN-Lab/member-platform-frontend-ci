@@ -11,4 +11,4 @@ export default function App() {
   )
 }
 // ci smoke: full run
-export const typeErrorProbe: string = 123
+// bundle gate probe
