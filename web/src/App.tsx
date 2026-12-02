@@ -10,4 +10,4 @@ export default function App() {
     </main>
   )
 }
-<!-- ci smoke: full run -->
+// ci smoke: full run
