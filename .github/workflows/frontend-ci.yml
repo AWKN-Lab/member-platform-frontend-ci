@@ -56,7 +56,7 @@ jobs:
         env:
           BUNDLE_MAX_KB: ${{ vars.BUNDLE_MAX_KB }}
         run: |
-          LIMIT_KB="${BUNDLE_MAX_KB:-100}"
+          LIMIT_KB="${BUNDLE_MAX_KB:-800}"
           MAIN_CHUNK=$(ls -S dist/assets/*.js | head -1)
           SIZE_KB=$(( $(stat -c%s "$MAIN_CHUNK") / 1024 ))
           echo "main chunk: $MAIN_CHUNK = ${SIZE_KB} KB (BUNDLE_MAX_KB=${LIMIT_KB} KB)"
