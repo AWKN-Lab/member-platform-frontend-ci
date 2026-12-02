@@ -4,8 +4,12 @@
     "module": "CommonJS",
     "strict": true,
     "noEmit": true,
-    "types": ["miniprogram-api-typings"],
+    "types": [
+      "miniprogram-api-typings"
+    ],
     "skipLibCheck": true
   },
-  "include": ["src", "typings"]
+  "include": [
+    "src"
+  ]
 }

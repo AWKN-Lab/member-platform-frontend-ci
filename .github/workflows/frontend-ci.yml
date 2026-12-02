@@ -45,7 +45,7 @@ jobs:
       - name: Test (Vitest)
         if: steps.filter.outputs.web == 'true'
         working-directory: web
-        run: pnpm test --run
+        run: pnpm test -- --run  # pnpm 会吞掉裸 --run，需 -- 透传给 vitest
       - name: Build (Vite)
         if: steps.filter.outputs.web == 'true'
         working-directory: web
