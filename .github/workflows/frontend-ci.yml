@@ -1,0 +1,112 @@
+name: frontend-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@eef61447b9ff7aaede5cc2b7ede5a4a6c91a4ef5 # v4.2.1
+      - uses: dorny/paths-filter@de90cc6fb0fc7591d67efd5db2d3c1b2aedad6ac # v3.0.2
+        id: filter
+        with:
+          filters: |
+            web:
+              - 'web/**'
+      - uses: actions/setup-node@49933ea5288caeca8642d6eaf28d37b1c5b0b0dd # v4.4.0
+        if: steps.filter.outputs.web == 'true'
+        with:
+          node-version: 20
+      - name: Enable pnpm
+        if: steps.filter.outputs.web == 'true'
+        run: corepack enable && corepack prepare pnpm@9.15.9 --activate
+      - name: Install dependencies (lockfile cache)
+        if: steps.filter.outputs.web == 'true'
+        working-directory: web
+        run: pnpm install --frozen-lockfile
+      - name: Lint
+        if: steps.filter.outputs.web == 'true'
+        working-directory: web
+        run: pnpm lint
+      - name: Typecheck (tsc --noEmit)
+        if: steps.filter.outputs.web == 'true'
+        working-directory: web
+        run: pnpm typecheck
+      - name: Test (Vitest)
+        if: steps.filter.outputs.web == 'true'
+        working-directory: web
+        run: pnpm test --run
+      - name: Build (Vite)
+        if: steps.filter.outputs.web == 'true'
+        working-directory: web
+        run: pnpm build
+      - name: Chunk size gate (BUNDLE_MAX_KB)
+        if: steps.filter.outputs.web == 'true'
+        working-directory: web
+        env:
+          BUNDLE_MAX_KB: ${{ vars.BUNDLE_MAX_KB }}
+        run: |
+          LIMIT_KB="${BUNDLE_MAX_KB:-800}"
+          MAIN_CHUNK=$(ls -S dist/assets/*.js | head -1)
+          SIZE_KB=$(( $(stat -c%s "$MAIN_CHUNK") / 1024 ))
+          echo "main chunk: $MAIN_CHUNK = ${SIZE_KB} KB (BUNDLE_MAX_KB=${LIMIT_KB} KB)"
+          if [ "$SIZE_KB" -gt "$LIMIT_KB" ]; then
+            echo "::error::主包 ${SIZE_KB}KB 超过 BUNDLE_MAX_KB=${LIMIT_KB}KB"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b9e79b5604c4a1a9f4a9a1a28a9a5e # v4.6.2
+        if: steps.filter.outputs.web == 'true'
+        with:
+          name: web-dist
+          path: web/dist/
+          retention-days: 7
+
+  miniprogram:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@eef61447b9ff7aaede5cc2b7ede5a4a6c91a4ef5 # v4.2.1
+      - uses: dorny/paths-filter@de90cc6fb0fc7591d67efd5db2d3c1b2aedad6ac # v3.0.2
+        id: filter
+        with:
+          filters: |
+            miniprogram:
+              - 'miniprogram/**'
+      - uses: actions/setup-node@49933ea5288caeca8642d6eaf28d37b1c5b0b0dd # v4.4.0
+        if: steps.filter.outputs.miniprogram == 'true'
+        with:
+          node-version: 20
+      - name: Enable pnpm
+        if: steps.filter.outputs.miniprogram == 'true'
+        run: corepack enable && corepack prepare pnpm@9.15.9 --activate
+      - name: Install dependencies (lockfile cache)
+        if: steps.filter.outputs.miniprogram == 'true'
+        working-directory: miniprogram
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck (tsc --noEmit)
+        if: steps.filter.outputs.miniprogram == 'true'
+        working-directory: miniprogram
+        run: pnpm typecheck
+      - name: Lint
+        if: steps.filter.outputs.miniprogram == 'true'
+        working-directory: miniprogram
+        run: pnpm lint
+      - name: Appid placeholder check
+        if: steps.filter.outputs.miniprogram == 'true'
+        working-directory: miniprogram
+        run: |
+          APPID=$(node -e "console.log(require('./project.config.json').appid)")
+          echo "appid=${APPID}"
+          if [ "$APPID" != "touristappid" ]; then
+            echo "::error::project.config.json appid 不是占位值 touristappid（真实 appid 只允许在发布流程注入）"
+            exit 1
+          fi
